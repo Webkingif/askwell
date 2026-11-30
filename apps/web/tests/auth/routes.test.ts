@@ -69,6 +69,10 @@ describe("authDecision", () => {
     expect(authDecision("/", false)).toBe("allow");
     expect(authDecision("/sign-in", false)).toBe("allow");
   });
+
+  it("lets Clerk's webhook through with no session: its signature is the auth", () => {
+    expect(authDecision("/api/clerk/webhook", false)).toBe("allow");
+  });
 });
 
 describe("unauthorizedBody", () => {
