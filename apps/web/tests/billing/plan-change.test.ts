@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   PRO_PLAN_SLUG,
-  planChangeFromEvent,
+  planFromSubscription,
+  userToSync,
 } from "../../lib/billing/plan-change";
 
 function itemEvent(
@@ -19,25 +20,16 @@ function itemEvent(
   };
 }
 
-describe("planChangeFromEvent", () => {
-  it("sets Pro when the Pro item becomes active", () => {
-    expect(planChangeFromEvent(itemEvent("subscriptionItem.active"))).toEqual({
-      userId: "user_123",
-      plan: "pro",
-    });
-  });
-
-  it("sets Free when the Pro item ends", () => {
-    expect(planChangeFromEvent(itemEvent("subscriptionItem.ended"))).toEqual({
-      userId: "user_123",
-      plan: "free",
-    });
-  });
+describe("userToSync", () => {
+  it.each(["subscriptionItem.active", "subscriptionItem.ended"])(
+    "syncs the payer on the Pro item's %s",
+    (type) => {
+      expect(userToSync(itemEvent(type))).toBe("user_123");
+    },
+  );
 
   it("changes nothing when the Pro item is canceled (Pro until period end)", () => {
-    expect(
-      planChangeFromEvent(itemEvent("subscriptionItem.canceled")),
-    ).toBeNull();
+    expect(userToSync(itemEvent("subscriptionItem.canceled"))).toBeNull();
   });
 
   it.each([
@@ -49,26 +41,24 @@ describe("planChangeFromEvent", () => {
     "user.created",
     "constructor",
   ])("ignores %s", (type) => {
-    expect(planChangeFromEvent(itemEvent(type))).toBeNull();
+    expect(userToSync(itemEvent(type))).toBeNull();
   });
 
   it.each(["free", "free_user", "business"])(
     "ignores the %s plan's items",
     (slug) => {
       expect(
-        planChangeFromEvent(itemEvent("subscriptionItem.active", { slug })),
+        userToSync(itemEvent("subscriptionItem.active", { slug })),
       ).toBeNull();
       expect(
-        planChangeFromEvent(itemEvent("subscriptionItem.ended", { slug })),
+        userToSync(itemEvent("subscriptionItem.ended", { slug })),
       ).toBeNull();
     },
   );
 
   it("ignores a payer with no user ID (an organization)", () => {
     expect(
-      planChangeFromEvent(
-        itemEvent("subscriptionItem.active", { userId: null }),
-      ),
+      userToSync(itemEvent("subscriptionItem.active", { userId: null })),
     ).toBeNull();
   });
 
@@ -82,7 +72,7 @@ describe("planChangeFromEvent", () => {
         payer: { id: "cpayer_1", user_id: "user_payer" },
       },
     };
-    expect(planChangeFromEvent(event)?.userId).toBe("user_payer");
+    expect(userToSync(event)).toBe("user_payer");
   });
 
   it.each([
@@ -91,8 +81,50 @@ describe("planChangeFromEvent", () => {
     { plan: null, payer: { user_id: "u" } },
     { plan: { slug: "pro" } },
   ])("ignores a malformed payload %#", (data) => {
+    expect(userToSync({ type: "subscriptionItem.active", data })).toBeNull();
+  });
+});
+
+describe("planFromSubscription", () => {
+  const item = (slug: string | null, status: string) => ({
+    status,
+    plan: slug === null ? null : { slug },
+  });
+  const sub = (...items: ReturnType<typeof item>[]) => ({
+    subscriptionItems: items,
+  });
+
+  it("is Pro with an active Pro item", () => {
+    expect(planFromSubscription(sub(item("pro", "active")))).toBe("pro");
+  });
+
+  it("stays Pro while a canceled Pro item runs out its paid period", () => {
     expect(
-      planChangeFromEvent({ type: "subscriptionItem.active", data }),
-    ).toBeNull();
+      planFromSubscription(
+        sub(item("pro", "canceled"), item("free", "upcoming")),
+      ),
+    ).toBe("pro");
+  });
+
+  it("is Pro after a re-subscribe, whatever the old item says", () => {
+    expect(
+      planFromSubscription(sub(item("pro", "ended"), item("pro", "active"))),
+    ).toBe("pro");
+  });
+
+  it.each(["ended", "expired", "abandoned", "incomplete", "upcoming"])(
+    "is Free when the Pro item is %s",
+    (status) => {
+      expect(
+        planFromSubscription(sub(item("pro", status), item("free", "active"))),
+      ).toBe("free");
+    },
+  );
+
+  it("is Free on the free plan, with no plan, or with no subscription", () => {
+    expect(planFromSubscription(sub(item("free", "active")))).toBe("free");
+    expect(planFromSubscription(sub(item(null, "active")))).toBe("free");
+    expect(planFromSubscription(sub())).toBe("free");
+    expect(planFromSubscription(null)).toBe("free");
   });
 });

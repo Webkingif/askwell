@@ -16,6 +16,16 @@ vi.mock("server-only", () => ({}));
 const track = vi.hoisted(() => vi.fn());
 vi.mock("../../lib/analytics/events", () => ({ track }));
 
+vi.mock("@clerk/nextjs/server", () => ({
+  clerkClient: async () => ({
+    billing: {
+      getUserBillingSubscription: async () => ({
+        subscriptionItems: [{ status: "active", plan: { slug: "pro" } }],
+      }),
+    },
+  }),
+}));
+
 const writes = vi.hoisted(() => ({ count: 0 }));
 vi.mock("../../lib/supabase/service", () => ({
   createServiceClient: () => ({

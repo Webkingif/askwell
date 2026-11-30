@@ -1,9 +1,14 @@
 import "server-only";
+import { clerkClient } from "@clerk/nextjs/server";
+import { isClerkAPIResponseError } from "@clerk/nextjs/errors";
 import { track } from "../analytics/events";
 import { createServiceClient } from "../supabase/service";
-import type { PlanChange } from "./plan-change";
+import { planFromSubscription, type SubscriptionLike } from "./plan-change";
 
-/** The `accounts` write failed. The webhook answers 500 so Clerk retries. */
+/**
+ * Reading Clerk or writing `accounts` failed. The webhook answers 500 so
+ * Clerk retries.
+ */
 export class PlanSyncError extends Error {
   constructor(step: string, code: string | undefined, cause: unknown) {
     // Never the user ID or the payload in the message (project.md §9).
@@ -77,17 +82,41 @@ async function setFree(userId: string): Promise<void> {
 }
 
 /**
- * Writes a plan change from a verified Clerk Billing webhook to `accounts`
- * with the service client (project.md §7: the webhook is a service_role
- * writer). Sends `upgraded` on a Free → Pro change only. Throws
- * PlanSyncError when the database write fails.
+ * The payer's current Clerk Billing subscription, or null when Clerk has
+ * none for them (404). Any other failure throws, so Clerk retries the event.
  */
-export async function syncPlan(change: PlanChange): Promise<void> {
-  if (change.plan === "pro") {
-    if (await setPro(change.userId)) {
-      track("upgraded", change.userId, { plan: "pro" });
+async function currentSubscription(
+  userId: string,
+): Promise<SubscriptionLike | null> {
+  try {
+    const clerk = await clerkClient();
+    return await clerk.billing.getUserBillingSubscription(userId);
+  } catch (error) {
+    if (isClerkAPIResponseError(error) && error.status === 404) return null;
+    const status = isClerkAPIResponseError(error)
+      ? String(error.status)
+      : undefined;
+    throw new PlanSyncError("clerk read", status, error);
+  }
+}
+
+/**
+ * Brings `accounts.plan` in line with the payer's current Clerk Billing
+ * subscription (project.md §6.10). Called for a verified Pro item event, but
+ * the event's direction is never trusted: Clerk can deliver events late or
+ * out of order (a stale `ended` after a newer `active`), so the plan comes
+ * from Clerk's current state, read now. Writes with the service client
+ * (project.md §7: the webhook is a service_role writer). Sends `upgraded` on
+ * an actual Free → Pro row change only. Throws PlanSyncError when the Clerk
+ * read or the database write fails.
+ */
+export async function syncPlan(userId: string): Promise<void> {
+  const plan = planFromSubscription(await currentSubscription(userId));
+  if (plan === "pro") {
+    if (await setPro(userId)) {
+      track("upgraded", userId, { plan: "pro" });
     }
     return;
   }
-  await setFree(change.userId);
+  await setFree(userId);
 }
