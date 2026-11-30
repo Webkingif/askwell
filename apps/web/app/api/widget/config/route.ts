@@ -53,8 +53,10 @@ export async function GET(request: NextRequest) {
     const config = await getWidgetConfigByKey(query.data.key);
     if (!config) return notFound();
     const body: WidgetConfigResponse = { config };
+    // no-store: a saved change (Customize) shows on the next reload, not a
+    // minute later. The route is rate limited, so this can't flood the database.
     return NextResponse.json(body, {
-      headers: { ...CORS_HEADERS, "Cache-Control": "public, max-age=60" },
+      headers: { ...CORS_HEADERS, "Cache-Control": "no-store" },
     });
   } catch (err) {
     console.error(err);
