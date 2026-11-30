@@ -188,11 +188,12 @@ describe("GET /api/widget/config", () => {
     ]);
   });
 
-  it("sends CORS for any origin, no credentials, and a short public cache", async () => {
+  it("sends CORS for any origin, no credentials, and no-store, so a saved change shows on the next reload", async () => {
     const res = await get(`?key=${PRO_KEY}`);
+    expect(res.status).toBe(200);
     expect(res.headers.get("access-control-allow-origin")).toBe("*");
     expect(res.headers.get("access-control-allow-credentials")).toBeNull();
-    expect(res.headers.get("cache-control")).toBe("public, max-age=60");
+    expect(res.headers.get("cache-control")).toBe("no-store");
   });
 
   it("answers the CORS preflight", async () => {
