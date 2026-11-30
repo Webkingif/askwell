@@ -18,8 +18,7 @@ export type AnalyticsEvents = {
   snippet_copied: { projectId: string };
   /** A project's first widget chat (B3, the chat route). */
   first_chat: { projectId: string };
-  // TODO(Phase 5): the Clerk Billing webhook sends `upgraded`. Defined only.
-  /** An owner moved to a paid plan. */
+  /** An owner moved from Free to Pro (the Clerk Billing webhook, lib/billing). */
   upgraded: { plan: Plan };
   /** The chat route refused a message before the AI (B3). No message text. */
   message_blocked: { projectId: string; reason: "rate_limit" | "injection" };
