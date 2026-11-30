@@ -1,6 +1,6 @@
 // PATCH /api/projects/:id/config: save the widget config (project.md §6.8, §8).
-// Owner route: same-origin only, so no CORS headers. Pro only: on Free a save
-// that changes a locked field gets 402 plan_required and writes nothing.
+// Owner route: same-origin only, so no CORS headers. Pro only: on Free every save
+// gets 402 plan_required and writes nothing.
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import {

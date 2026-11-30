@@ -117,6 +117,7 @@ describe("PATCH /api/projects/:id/config", () => {
     ["headerText", { headerText: "Hi there" }],
     ["showBadge false", { showBadge: false }],
     ["a mix", { animation: "fade", buttonColor: "#ff0000" }],
+    ["values Free already has", { animation: "fade", showBadge: true }],
   ])("Free → 402 plan_required for %s, with no write", async (_n, body) => {
     const p = addProject(A);
     signIn(A);

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { disallowedConfigFields } from "../../lib/customize/plan-check";
+import {
+  canCustomize,
+  disallowedConfigFields,
+} from "../../lib/customize/plan-check";
 
 describe("disallowedConfigFields", () => {
   it("Free may not save any locked field", () => {
@@ -22,10 +25,15 @@ describe("disallowedConfigFields", () => {
     ]);
   });
 
-  it("Free may keep the values its plan allows (fade, badge shown)", () => {
+  it("Free may save nothing, not even the values it already has", () => {
     expect(
       disallowedConfigFields("free", { animation: "fade", showBadge: true }),
-    ).toEqual([]);
+    ).toEqual(["animation", "showBadge"]);
+  });
+
+  it("canCustomize: Free can't, Pro can (read from PLAN_LIMITS)", () => {
+    expect(canCustomize("free")).toBe(false);
+    expect(canCustomize("pro")).toBe(true);
   });
 
   it("Pro may save every field", () => {
