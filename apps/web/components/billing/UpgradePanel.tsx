@@ -8,6 +8,7 @@ import {
 } from "@clerk/nextjs";
 import { ErrorState, GlassPanel, LoadingState } from "../ui";
 import { CHECKOUT_COMPLETE_URL, PRO_PLAN_SLUG } from "./checkout";
+import { PlansBoundary } from "./PlansBoundary";
 
 /**
  * Clerk's pricing table for a Free owner (project.md §6.10): user billing,
@@ -28,11 +29,13 @@ export function UpgradePanel() {
           <LoadingState title="Loading plans" />
         </ClerkLoading>
         <ClerkLoaded>
-          <PricingTable
-            for="user"
-            highlightedPlan={PRO_PLAN_SLUG}
-            newSubscriptionRedirectUrl={CHECKOUT_COMPLETE_URL}
-          />
+          <PlansBoundary>
+            <PricingTable
+              for="user"
+              highlightedPlan={PRO_PLAN_SLUG}
+              newSubscriptionRedirectUrl={CHECKOUT_COMPLETE_URL}
+            />
+          </PlansBoundary>
         </ClerkLoaded>
         <ClerkFailed>
           <ErrorState

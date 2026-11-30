@@ -35,9 +35,8 @@ vi.mock("../../lib/accounts", () => ({
   },
 }));
 
-const { default: BillingPage } = await import(
-  "../../app/dashboard/billing/page"
-);
+const { default: BillingPage } =
+  await import("../../app/dashboard/billing/page");
 
 async function render(search: Record<string, string> = {}): Promise<string> {
   const stream = await renderToReadableStream(

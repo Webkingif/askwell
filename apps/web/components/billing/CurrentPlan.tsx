@@ -1,11 +1,7 @@
 import type { Plan } from "@askwell/shared";
 import type { ReactNode } from "react";
 import { Badge, GlassPanel } from "../ui";
-import {
-  PLAN_NAMES,
-  buildPricingRows,
-  splitPrice,
-} from "../landing/pricing";
+import { PLAN_NAMES, buildPricingRows, splitPrice } from "../landing/pricing";
 
 export interface CurrentPlanProps {
   /** Read on the server (ensureAccount), never from the client. */

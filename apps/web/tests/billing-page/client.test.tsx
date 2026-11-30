@@ -13,9 +13,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 const clerk = vi.hoisted(() => ({ loaded: true, openUserProfile: vi.fn() }));
 vi.mock("@clerk/nextjs", () => ({ useClerk: () => clerk }));
 
-const { ManageSubscriptionButton, UpgradePending } = await import(
-  "../../components/billing"
-);
+const { ManageSubscriptionButton, UpgradePending } =
+  await import("../../components/billing");
 
 afterEach(cleanup);
 
@@ -69,5 +68,30 @@ describe("UpgradePending", () => {
     expect(screen.getByRole("status").textContent).toContain(
       "taking longer than usual",
     );
+  });
+});
+
+describe("UpgradePanel", () => {
+  it("keeps a Clerk Billing failure inside the panel", async () => {
+    vi.resetModules();
+    vi.doMock("@clerk/nextjs", () => ({
+      ClerkLoaded: ({ children }: { children: React.ReactNode }) => children,
+      ClerkLoading: () => null,
+      ClerkFailed: () => null,
+      PricingTable: () => {
+        throw new Error("Clerk: billing is disabled");
+      },
+    }));
+    const { UpgradePanel } = await import("../../components/billing");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    render(<UpgradePanel />);
+    expect(screen.getByRole("alert").textContent).toContain(
+      "Plans aren't available right now",
+    );
+    expect(
+      screen.getByRole("heading", { name: "Upgrade to Pro" }),
+    ).toBeTruthy();
+    log.mockRestore();
+    vi.doUnmock("@clerk/nextjs");
   });
 });
