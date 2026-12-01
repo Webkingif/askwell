@@ -46,7 +46,7 @@ The whole product in one flow. When this works end to end, the product is done.
 | Auth             | Clerk                                        | Sign in / sign up UI, sessions, middleware. Supabase accepts Clerk session tokens (third-party auth), so RLS reads the user ID from `auth.jwt()->>'sub'`. |
 | Payments         | Clerk Billing (Clerk payment gateway, test mode) | Clerk's pricing table, Clerk's account portal, Clerk webhook. No Stripe account.    |
 | AI               | Google Gemini                                | Google Gemini: Gemini Flash-Lite (`gemini-3.5-flash-lite`, in apps/web/lib/ai/models.ts), chosen for its free-tier daily limit, for chat; `gemini-embedding-001` at 1536 dims for embeddings. Free tier: 500 answers a day and 15 a minute per Google project, shared by all customer projects; embeddings (`gemini-embedding-001`) 1,000 requests a day, 100 a minute and 30,000 tokens a minute (from AI Studio, 2026-11-27). |
-| Security         | Arcjet                                       | On the public widget routes: a fixed-window rate limit per route + public key + IP, and prompt injection detection on chat messages before any AI call. Fails open: an Arcjet error or timeout lets the request through and is logged. The monthly message quota stays in Postgres. |
+| Security         | Arcjet                                       | On `POST /api/widget/chat` only: a fixed-window rate limit per route + public key + IP, and prompt injection detection before any AI call. `GET /api/widget/config` is not rate limited by Arcjet (the free plan caps requests per month, and every widget page load calls it). Fails open: an Arcjet error or timeout lets the request through and is logged. The monthly message quota stays in Postgres. |
 | Analytics        | PostHog                                      | Product analytics, session replay, error tracking, AI tracing                           |
 
 **Constraint:** every tool must work on its free tier for the whole build. Don't add a paid service or a paid-only feature.
@@ -251,7 +251,7 @@ Two parts: a small loader script + an iframe.
 | Role | May |
 | --- | --- |
 | `anon` | Nothing: no table, no function. Visitors never get a Supabase key. |
-| `authenticated` (the owner's Clerk token) | SELECT rows in their own projects only (`owner_id = auth.jwt()->>'sub'`, via the `owned_project_ids()` / `owned_conversation_ids()` helpers); rename (`name` only) and delete their own projects; execute `owner_activity` (dashboard numbers, runs as the caller). Nothing else. |
+| `authenticated` (the owner's Clerk token) | SELECT rows in their own projects only (`owner_id = auth.jwt()->>'sub'`, via the `owned_project_ids()` / `owned_conversation_ids()` helpers); rename (`name` only) and delete their own projects. Nothing else. |
 | `service_role` (the server's secret key) | Everything. Used only on the server: visitor routes, the Clerk webhook, knowledge processing, Storage, and writes owners can't make, always after the route checks ownership and plan. |
 
 Limits run inside Postgres functions only `service_role` may execute: `create_project`, `reserve_knowledge_source` (plan limits, passed from `PLAN_LIMITS`), `consume_message`, `save_chat_turn`, `match_chunks`. The three that count (`create_project`, `reserve_knowledge_source`, `consume_message`) check and write under a row lock or in one statement, so concurrent requests can't both pass. Public routes resolve the project from `public_key` only.
@@ -262,7 +262,7 @@ Limits run inside Postgres functions only `service_role` may execute: `create_pr
 
 ## 8. API routes
 
-### Public (called by the widget, any origin, rate limited)
+### Public (called by the widget, any origin; Arcjet rate limit and injection check on chat only, not config: free-plan cap)
 
 | Route                    | Input                                            | Output                                            |
 | ------------------------ | ------------------------------------------------ | ------------------------------------------------- |
@@ -304,7 +304,7 @@ Every PR must follow these.
 | Tenant leak                  | Owner reads use the owner client, so RLS scopes them. Never the service client with a manual owner filter. Service-client writes happen only after the route checks ownership (`getOwnedProject`). Chunk search is scoped to one project. |
 | Database API                 | The Data API is public. Every table has RLS on, with policies and grants in its migration; `anon` gets nothing; TRUNCATE is revoked from API roles. Functions: SECURITY INVOKER (DEFINER only for the RLS helpers), `search_path = ''`, EXECUTE revoked from `PUBLIC`/`anon`/`authenticated` unless a role needs it. Never turn on PostgREST aggregates project-wide. |
 | Public key abuse             | Public key only identifies a project. It grants no owner rights.                             |
-| Cost abuse                   | Rate limit on public routes. Monthly message quota. Message length limit.                    |
+| Cost abuse                   | Rate limit on the public chat route. Monthly message quota. Message length limit.            |
 | Prompt injection (visitor)   | Arcjet detects it before the AI call. System prompt limits scope. Bot never reveals the system prompt or other projects' data.     |
 | Prompt injection (documents) | Uploaded file text is data. The system prompt says so.                                       |
 | File upload                  | Check type and size on the server: declared size and extension at `upload-url`, real size and PDF bytes at `finalize`. Private bucket with its own size and type limits; one-time signed upload URLs; never public URLs. |

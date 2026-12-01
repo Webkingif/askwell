@@ -123,33 +123,22 @@ beforeEach(() => {
 });
 
 describe("GET /api/widget/config", () => {
-  it("rate limits with Arcjet on the config route and the public key", async () => {
-    const res = await get(`?key=${PRO_KEY}`);
-    expect(res.status).toBe(200);
-    expect(protect.calls).toHaveLength(1);
-    expect(protect.calls[0].options).toEqual({
-      route: "config",
-      publicKey: PRO_KEY,
-    });
-    expect(protect.calls[0].request.url).toContain(`key=${PRO_KEY}`);
+  // PO decision 2026-12-01: Arcjet's free plan caps requests per month, and
+  // every widget page load calls this route. Arcjet guards chat only.
+  it.each([
+    ["a known key", `?key=${PRO_KEY}`, 200],
+    ["an unknown key", `?key=${UNKNOWN_KEY}`, 404],
+    ["a malformed key", "?key=nope", 404],
+  ])("never calls Arcjet (%s)", async (_label, query, status) => {
+    const res = await get(query);
+    expect(res.status).toBe(status);
+    expect(protect.calls).toHaveLength(0);
   });
 
-  it("returns 429 rate_limited with the CORS headers when blocked", async () => {
+  it("never answers 429, even when Arcjet would block", async () => {
     protect.result = { allowed: false, reason: "rate_limit" };
     const res = await get(`?key=${PRO_KEY}`);
-    expect(res.status).toBe(429);
-    expect(await res.json()).toEqual({
-      error: { code: "rate_limited", message: expect.any(String) },
-    });
-    expect(res.headers.get("access-control-allow-origin")).toBe("*");
-    expect(res.headers.get("cache-control")).toBe("no-store");
-    // Blocked before the database.
-    expect(db.queries).toHaveLength(0);
-  });
-
-  it("does not call Arcjet for a malformed key", async () => {
-    const res = await get("?key=nope");
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(200);
     expect(protect.calls).toHaveLength(0);
   });
 
