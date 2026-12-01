@@ -2,9 +2,7 @@
 import {
   MAX_WIDGET_HEADER_LENGTH,
   MAX_WIDGET_LABEL_LENGTH,
-  PLAN_LIMITS,
   widgetConfigSchema,
-  type Plan,
   type UpdateWidgetConfigRequest,
   type WidgetAnimation,
   type WidgetConfig,
@@ -13,22 +11,6 @@ import {
 
 export type ConfigField = keyof WidgetConfig;
 export type FieldErrors = Partial<Record<ConfigField, string>>;
-
-/**
- * Whether the plan may customize the widget at all, read from PLAN_LIMITS.
- * The form is a hint only: the server decides every save (§9 Plan bypass).
- */
-export function planCanCustomize(plan: Plan): boolean {
-  const l = PLAN_LIMITS[plan];
-  return (
-    l.customColor ||
-    l.anyPosition ||
-    l.customLabel ||
-    l.customHeader ||
-    l.badgeHidden ||
-    l.animationsAllowed.length > 1
-  );
-}
 
 const MESSAGES: Record<ConfigField, string> = {
   buttonColor: "Use a 6-digit hex color, like #1a2b3c.",
