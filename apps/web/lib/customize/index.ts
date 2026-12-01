@@ -4,4 +4,4 @@ export {
   toWidgetConfig,
   updateWidgetConfig,
 } from "./config";
-export { disallowedConfigFields } from "./plan-check";
+export { canCustomize, disallowedConfigFields } from "./plan-check";

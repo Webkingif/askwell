@@ -39,16 +39,36 @@ function allowed<F extends Field>(
 }
 
 /**
+ * Whether `plan` may customize the widget at all: at least one locked field or
+ * value is open to it. A plan that can't (Free) may save nothing (§6.8 "Free
+ * save → 402"), not even the values it already has.
+ */
+export function canCustomize(plan: Plan): boolean {
+  const limits = PLAN_LIMITS[plan];
+  return (
+    limits.customColor ||
+    limits.anyPosition ||
+    limits.customLabel ||
+    limits.customHeader ||
+    limits.badgeHidden ||
+    limits.animationsAllowed.length > 1
+  );
+}
+
+/**
  * The sent fields `plan` may not save, in the order sent. Empty = all allowed.
- * An unknown field is never allowed (the zod schema already strips them).
+ * A plan that can't customize may save none of them. An unknown field is never
+ * allowed (the zod schema already strips them).
  */
 export function disallowedConfigFields(
   plan: Plan,
   update: UpdateWidgetConfigRequest,
 ): Field[] {
+  const customize = canCustomize(plan);
   return (Object.keys(update) as Field[]).filter(
     (field) =>
       update[field] !== undefined &&
-      !allowed(plan, field, update[field] as WidgetConfig[typeof field]),
+      (!customize ||
+        !allowed(plan, field, update[field] as WidgetConfig[typeof field])),
   );
 }
