@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { APP_NAME } from "@askwell/shared";
 import {
-  DemoMock,
   Footer,
   Hero,
   HowItWorks,
   InstallSnippet,
+  LiveDemo,
   Pricing,
 } from "../components/landing";
 
@@ -33,7 +33,7 @@ export default function Home() {
         <Hero />
         <main className="flex-1">
           <HowItWorks />
-          <DemoMock />
+          <LiveDemo />
           <Pricing />
           <InstallSnippet />
         </main>

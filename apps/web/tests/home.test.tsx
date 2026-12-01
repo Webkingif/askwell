@@ -5,11 +5,23 @@ import {
   PLANS,
   PUBLIC_KEY_PREFIX,
 } from "@askwell/shared";
-import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { renderToReadableStream } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("next/server", () => ({ connection: async () => {} }));
+
 import Home, { metadata } from "../app/page";
 
-const html = renderToStaticMarkup(<Home />);
+async function render() {
+  const stream = await renderToReadableStream(<Home />);
+  await stream.allReady;
+  return new Response(stream).text();
+}
+
+// No LANDING_WIDGET_KEY in tests: the static mock shows.
+vi.stubEnv("LANDING_WIDGET_KEY", "");
+const html = (await render()).replaceAll("<!-- -->", "");
+vi.unstubAllEnvs();
 
 describe("home page", () => {
   it("shows APP_NAME in the h1 and the metadata", () => {
@@ -57,6 +69,11 @@ describe("home page", () => {
     expect(demo).toContain("Preview");
     expect(demo).toContain("inert");
     expect(demo).toContain(`Powered by ${APP_NAME}`);
+  });
+
+  it("loads no widget script when LANDING_WIDGET_KEY is unset", () => {
+    expect(html).not.toContain('widget.js"');
+    expect(html).not.toMatch(/<script[^>]*widget\.js/);
   });
 
   it("shows the install snippet as text", () => {
