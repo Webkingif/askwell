@@ -60,7 +60,7 @@ The widget adds only a chat button in the corner. It doesn't change your site's 
 You can add knowledge in two ways:
 
 - **Paste text** with a title.
-- **Upload a file:** PDF, Markdown (.md) or plain text (.txt). The maximum file size is 10 MB. For PDFs, keep each file under 100 pages; split longer PDFs into parts.
+- **Upload a file:** PDF, Markdown (.md) or plain text (.txt). The maximum file size is 10 MB.
 
 Other file types are not supported. You can delete a source at any time; the bot then stops using it.
 
