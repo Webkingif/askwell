@@ -65,6 +65,35 @@ describe("next.config headers()", () => {
     expect(h["x-frame-options"]).toBe("SAMEORIGIN");
   });
 
+  it.each([
+    "/",
+    "/dashboard",
+    "/dashboard/projects/abc/install",
+    "/sign-in",
+    "/embed",
+    "/embed/x",
+    "/widget.js",
+    "/api/widget/config",
+    "/api/widget/chat",
+    "/api/projects",
+    "/api/clerk/webhook",
+    "/favicon.ico",
+  ])("sends nosniff, Referrer-Policy and Permissions-Policy on %s", async (path) => {
+    const h = await headersFor(path);
+    expect(h["x-content-type-options"]).toBe("nosniff");
+    expect(h["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+    expect(h["permissions-policy"]).toBe(
+      "camera=(), microphone=(), geolocation=()",
+    );
+  });
+
+  it("sends no script-src CSP anywhere (Clerk and PostHog load scripts)", async () => {
+    for (const path of ["/", "/embed", "/dashboard", "/sign-in"]) {
+      const csp = (await headersFor(path))["content-security-policy"] ?? "";
+      expect(csp).not.toMatch(/script-src|default-src/);
+    }
+  });
+
   it("only /widget.js gets the CORS header", async () => {
     for (const path of ["/", "/embed", "/dashboard", "/api/widget/config"]) {
       expect((await headersFor(path))["access-control-allow-origin"]).toBe(

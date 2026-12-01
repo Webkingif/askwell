@@ -33,7 +33,7 @@ const ruleTypes = () => lastCall().rules.map((r) => r.type);
 describe("protectWidgetRequest", () => {
   it("allows when Arcjet allows", async () => {
     await expect(
-      protectWidgetRequest(req(), { route: "config", publicKey: KEY }),
+      protectWidgetRequest(req(), { route: "chat", publicKey: KEY }),
     ).resolves.toEqual({ allowed: true });
     expect(warn).not.toHaveBeenCalled();
   });
@@ -50,15 +50,11 @@ describe("protectWidgetRequest", () => {
     expect(lastCall().props).toEqual({ route: "chat", publicKey: KEY });
   });
 
-  it("limits chat to 20 and config to 60 per minute, in LIVE mode", async () => {
-    expect(WIDGET_RATE_LIMITS).toEqual({ chat: 20, config: 60 });
+  it("limits chat to 20 per minute, in LIVE mode", async () => {
+    expect(WIDGET_RATE_LIMITS).toEqual({ chat: 20 });
     await protectWidgetRequest(req(), { route: "chat", publicKey: KEY });
     expect(lastCall().rules).toEqual([
       { type: "fixedWindow", mode: "LIVE", window: "1m", max: 20 },
-    ]);
-    await protectWidgetRequest(req(), { route: "config", publicKey: KEY });
-    expect(lastCall().rules).toEqual([
-      { type: "fixedWindow", mode: "LIVE", window: "1m", max: 60 },
     ]);
   });
 
@@ -80,7 +76,7 @@ describe("protectWidgetRequest", () => {
   it("denies a rate-limited request", async () => {
     aj.decide.mockResolvedValue(aj.decision.deny("RATE_LIMIT"));
     await expect(
-      protectWidgetRequest(req(), { route: "config", publicKey: KEY }),
+      protectWidgetRequest(req(), { route: "chat", publicKey: KEY }),
     ).resolves.toEqual({ allowed: false, reason: "rate_limit" });
   });
 
@@ -118,7 +114,7 @@ describe("fails open", () => {
   it("allows an errored decision", async () => {
     aj.decide.mockResolvedValue(aj.decision.errored("Decide API timeout"));
     await expect(
-      protectWidgetRequest(req(), { route: "config", publicKey: KEY }),
+      protectWidgetRequest(req(), { route: "chat", publicKey: KEY }),
     ).resolves.toEqual({ allowed: true });
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining("errored"),

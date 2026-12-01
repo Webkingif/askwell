@@ -6,15 +6,19 @@ import arcjet, {
 } from "@arcjet/next";
 import { readArcjetKey } from "./env";
 
-// Arcjet for the public widget routes (project.md §3 Security, §6.6 step 1,
+// Arcjet for the public chat route (project.md §3 Security, §6.6 step 1,
 // §9 Cost abuse / Prompt injection). Fails open: an Arcjet error, a timeout
 // or a missing key lets the request through, with a console.warn. The
 // monthly message quota stays in Postgres.
+//
+// GET /api/widget/config is deliberately not protected: every widget page
+// load calls it, and Arcjet's free plan caps requests per month (PO decision
+// 2026-12-01).
 
-export type WidgetRoute = "chat" | "config";
+export type WidgetRoute = "chat";
 
 /** Requests per minute per route + public key + IP. */
-export const WIDGET_RATE_LIMITS = { chat: 20, config: 60 } as const;
+export const WIDGET_RATE_LIMITS = { chat: 20 } as const;
 export const WIDGET_RATE_WINDOW = "1m";
 
 /** Decide API timeout; the SDK default is 2 s. */
@@ -39,11 +43,14 @@ function buildClients(key: string) {
     client: createRemoteClient({ timeout: ARCJET_TIMEOUT_MS }),
     rules: [],
   });
-  const limit = (max: number) =>
-    fixedWindow({ mode: "LIVE", window: WIDGET_RATE_WINDOW, max });
-  const chat = base.withRule(limit(WIDGET_RATE_LIMITS.chat));
+  const chat = base.withRule(
+    fixedWindow({
+      mode: "LIVE",
+      window: WIDGET_RATE_WINDOW,
+      max: WIDGET_RATE_LIMITS.chat,
+    }),
+  );
   return {
-    config: base.withRule(limit(WIDGET_RATE_LIMITS.config)),
     chat,
     // withRule clones share the decision cache (one client, per Arcjet).
     chatMessage: chat.withRule(detectPromptInjection({ mode: "LIVE" })),
@@ -59,7 +66,7 @@ function getClients(key: string) {
 }
 
 /**
- * Rate limits a widget request, and checks `message` for prompt injection
+ * Rate limits a chat request, and checks `message` for prompt injection
  * when one is given. Call once per request, inside the route handler.
  */
 export async function protectWidgetRequest(
@@ -77,12 +84,12 @@ export async function protectWidgetRequest(
     const c = getClients(key);
     const props = { route, publicKey };
     const pending =
-      route === "chat" && message !== undefined
+      message !== undefined
         ? c.chatMessage.protect(request, {
             ...props,
             detectPromptInjectionMessage: message,
           })
-        : c[route].protect(request, props);
+        : c.chat.protect(request, props);
     const decision = await withDeadline(pending, PROTECT_DEADLINE_MS);
 
     if (decision.isErrored()) {

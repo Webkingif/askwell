@@ -5,10 +5,26 @@ export const EMBED_SOURCE = "/embed/:path*";
 /** Every path except /embed and below it. */
 export const NOT_EMBED_SOURCE = "/((?!embed(?:/|$)).*)";
 export const WIDGET_SOURCE = "/widget.js";
+/** Every path, "/" included. */
+export const ALL_SOURCE = "/(.*)";
+
+/**
+ * Sent on every response (project.md §9). No script-src CSP: Clerk and PostHog
+ * load scripts from their own hosts, and a strict one would break them.
+ */
+export const BASE_SECURITY_HEADERS = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  {
+    key: "Permissions-Policy",
+    value: "camera=(), microphone=(), geolocation=()",
+  },
+];
 
 /** Response headers by path (project.md §6.5, §9 Clickjacking, CORS). */
 export async function securityHeaders() {
   return [
+    { source: ALL_SOURCE, headers: BASE_SECURITY_HEADERS },
     {
       // The loader runs on customer sites; a short cache lets fixes roll out.
       source: WIDGET_SOURCE,
