@@ -3,16 +3,10 @@ import { DEFAULT_WIDGET_CONFIG } from "@askwell/shared";
 import {
   changedFields,
   fieldErrors,
-  planCanCustomize,
   textColorFor,
 } from "../../components/customize/config";
 
 describe("customize config helpers", () => {
-  it("planCanCustomize: Free can't, Pro can", () => {
-    expect(planCanCustomize("free")).toBe(false);
-    expect(planCanCustomize("pro")).toBe(true);
-  });
-
   it("changedFields keeps only what differs", () => {
     expect(changedFields(DEFAULT_WIDGET_CONFIG, DEFAULT_WIDGET_CONFIG)).toEqual(
       {},

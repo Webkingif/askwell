@@ -16,6 +16,9 @@ import {
   type WidgetConfig,
 } from "@askwell/shared";
 import { useId, useMemo, useState, type FormEvent } from "react";
+// plan-check, not lib/customize/index: the index pulls in server-only code.
+// The lock is a hint only: the server decides every save (§9 Plan bypass).
+import { canCustomize } from "../../lib/customize/plan-check";
 import { BILLING_PATH } from "../dashboard/nav";
 import { Button, GlassPanel, Input, cx } from "../ui";
 import { saveWidgetConfig } from "./api";
@@ -25,7 +28,6 @@ import {
   POSITION_LABELS,
   changedFields,
   fieldErrors,
-  planCanCustomize,
 } from "./config";
 import { WidgetPreview } from "./WidgetPreview";
 
@@ -48,7 +50,7 @@ export function CustomizeForm({
   saved: WidgetConfig;
   plan: Plan;
 }) {
-  const [locked, setLocked] = useState(!planCanCustomize(plan));
+  const [locked, setLocked] = useState(!canCustomize(plan));
   // A locked form shows what visitors get on this plan.
   const [saved, setSaved] = useState<WidgetConfig>(() =>
     locked ? applyPlanToConfig(initialSaved, plan) : initialSaved,
