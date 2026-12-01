@@ -1,10 +1,13 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import {
+  FORBIDDEN_STATUS,
   SIGN_IN_PATH,
   SIGN_UP_PATH,
   UNAUTHORIZED_STATUS,
   authDecision,
+  crossOriginBody,
+  isCrossOriginOwnerMutation,
   routeAccess,
   unauthorizedBody,
 } from "./lib/auth/routes";
@@ -16,6 +19,18 @@ export default clerkMiddleware(
     const pathname = req.nextUrl.pathname;
     // Skip the session lookup for public routes.
     if (routeAccess(pathname) === "public") return;
+    // A state-changing owner API call from another site: refuse it before
+    // any session lookup (project.md §9 CORS, audit #57 F3).
+    if (
+      isCrossOriginOwnerMutation({
+        pathname,
+        method: req.method,
+        origin: req.headers.get("origin"),
+        ownOrigin: req.nextUrl.origin,
+      })
+    ) {
+      return NextResponse.json(crossOriginBody(), { status: FORBIDDEN_STATUS });
+    }
     const { userId, redirectToSignIn } = await auth();
     switch (authDecision(pathname, userId !== null)) {
       case "allow":

@@ -35,6 +35,10 @@ describe("proxy matcher (PPW-T11)", () => {
     "/api/projects",
     "/api/projects/x",
     "/api/projects/x/knowledge",
+    "/api/projects/x/knowledge/upload-url",
+    "/api/projects/x/knowledge/finalize",
+    "/api/projects/x/config",
+    "/api/knowledge/x",
     "/api/conversations/x",
     "/api/widget", // not below /api/widget/: owner API, stays protected
     "/api/widgets/x",
