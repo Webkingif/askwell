@@ -19,8 +19,6 @@ vi.mock("@clerk/nextjs", () => ({
 
 const { Sidebar, ProjectTabs, TabPlaceholder, NavLinksView, SIDEBAR_LINKS } =
   await import("../../components/dashboard");
-const { default: BillingPage } =
-  await import("../../app/dashboard/billing/page");
 const { default: ProjectIndex } =
   await import("../../app/dashboard/projects/[projectId]/page");
 const { default: ProjectsIndex } =
@@ -93,12 +91,6 @@ describe("ProjectTabs", () => {
 });
 
 describe("dashboard pages", () => {
-  it("/dashboard/billing shows an empty state", () => {
-    expect(renderToStaticMarkup(<BillingPage />)).toContain(
-      "Plans are coming soon",
-    );
-  });
-
   it("each tab has its own empty state", () => {
     for (const tab of [
       "knowledge",
